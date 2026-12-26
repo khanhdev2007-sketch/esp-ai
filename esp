@@ -1,0 +1,776 @@
+
+--==================================================
+-- OBJECT ESP V5 | MULTI TARGET
+-- LocalScript
+--==================================================
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Player = Players.LocalPlayer
+local ESPEnabled = true
+local SelectingObject = false
+
+-- Nhiều mục tiêu cùng lúc
+local SelectedObjects = {}
+local Highlights = {}
+local ScannedObjects = {}
+local LastSelectedObject = nil
+
+local SelectionConnection = nil
+
+--==================================================
+-- GUI
+--==================================================
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "ObjectESP_V5"
+GUI.ResetOnSpawn = false
+GUI.Parent = Player:WaitForChild("PlayerGui")
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(330, 530)
+Main.Position = UDim2.new(0.5, -165, 0.5, -265)
+Main.BackgroundColor3 = Color3.fromRGB(22, 22, 29)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Parent = GUI
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(75, 75, 95)
+MainStroke.Thickness = 1
+MainStroke.Parent = Main
+
+-- TITLE
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 42)
+Title.BackgroundColor3 = Color3.fromRGB(32, 32, 43)
+Title.Text = "OBJECT ESP V5"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.Active = true
+Title.Parent = Main
+
+Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 12)
+
+--==================================================
+-- ID INPUT
+--==================================================
+
+local IDInput = Instance.new("TextBox")
+IDInput.Size = UDim2.new(1, -20, 0, 34)
+IDInput.Position = UDim2.fromOffset(10, 49)
+IDInput.PlaceholderText = "Nhập Object ID..."
+IDInput.Text = ""
+IDInput.ClearTextOnFocus = false
+IDInput.TextColor3 = Color3.new(1, 1, 1)
+IDInput.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+IDInput.Font = Enum.Font.Gotham
+IDInput.TextSize = 12
+IDInput.Parent = Main
+
+Instance.new("UICorner", IDInput).CornerRadius = UDim.new(0, 7)
+
+--==================================================
+-- STATUS
+--==================================================
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -20, 0, 22)
+Status.Position = UDim2.fromOffset(10, 86)
+Status.BackgroundTransparency = 1
+Status.Text = "ESP: ON | TARGETS: 0"
+Status.TextColor3 = Color3.fromRGB(100, 255, 140)
+Status.Font = Enum.Font.GothamBold
+Status.TextSize = 11
+Status.Parent = Main
+
+--==================================================
+-- BUTTON CREATOR
+--==================================================
+
+local function CreateButton(Name, Text, Y)
+    local Button = Instance.new("TextButton")
+    Button.Name = Name
+    Button.Size = UDim2.new(1, -20, 0, 34)
+    Button.Position = UDim2.fromOffset(10, Y)
+    Button.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+    Button.TextColor3 = Color3.new(1, 1, 1)
+    Button.Text = Text
+    Button.Font = Enum.Font.GothamBold
+    Button.TextSize = 11
+    Button.Parent = Main
+
+    Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 7)
+
+    return Button
+end
+
+local ESPButton = CreateButton(
+    "ToggleESP", "TẮT ESP", 114
+)
+
+local ScanButton = CreateButton(
+    "ScanMoving", "QUÉT NPC / QUÁI VẬT / PLAYER", 152
+)
+
+local SelectButton = CreateButton(
+    "Select", "THÊM MỤC TIÊU BẰNG CHUỘT", 190
+)
+
+local CopyButton = CreateButton(
+    "CopyID", "COPY ID MỤC TIÊU", 228
+)
+
+local ClearButton = CreateButton(
+    "ClearAll", "XÓA TẤT CẢ MỤC TIÊU", 266
+)
+
+--==================================================
+-- OBJECT LIST
+--==================================================
+
+local ListTitle = Instance.new("TextLabel")
+ListTitle.Size = UDim2.new(1, -20, 0, 22)
+ListTitle.Position = UDim2.fromOffset(10, 307)
+ListTitle.BackgroundTransparency = 1
+ListTitle.Text = "DANH SÁCH MỤC TIÊU"
+ListTitle.TextColor3 = Color3.fromRGB(190, 200, 215)
+ListTitle.Font = Enum.Font.GothamBold
+ListTitle.TextSize = 11
+ListTitle.TextXAlignment = Enum.TextXAlignment.Left
+ListTitle.Parent = Main
+
+local ObjectList = Instance.new("ScrollingFrame")
+ObjectList.Size = UDim2.new(1, -20, 0, 145)
+ObjectList.Position = UDim2.fromOffset(10, 330)
+ObjectList.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+ObjectList.BorderSizePixel = 0
+ObjectList.ScrollBarThickness = 4
+ObjectList.CanvasSize = UDim2.new(0, 0, 0, 0)
+ObjectList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+ObjectList.Parent = Main
+
+Instance.new("UICorner", ObjectList).CornerRadius = UDim.new(0, 7)
+
+local ListLayout = Instance.new("UIListLayout")
+ListLayout.Padding = UDim.new(0, 4)
+ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ListLayout.Parent = ObjectList
+
+-- INFO
+
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1, -20, 0, 26)
+Info.Position = UDim2.fromOffset(10, 490)
+Info.BackgroundTransparency = 1
+Info.Text = "Chưa chọn mục tiêu"
+Info.TextColor3 = Color3.fromRGB(200, 200, 200)
+Info.TextSize = 11
+Info.Font = Enum.Font.Gotham
+Info.Parent = Main
+
+--==================================================
+-- OBJECT ID
+--==================================================
+
+local function GetObjectID(Object)
+    local Path = {}
+    local Current = Object
+
+    while Current and Current ~= Workspace do
+        table.insert(Path, 1, Current.Name)
+        Current = Current.Parent
+    end
+
+    return "OBJ_" .. table.concat(Path, "/")
+end
+
+local function FindByID(ID)
+    for _, Object in ipairs(Workspace:GetDescendants()) do
+        if GetObjectID(Object) == ID then
+            return Object
+        end
+    end
+
+    return nil
+end
+
+--==================================================
+-- TARGET COUNT
+--==================================================
+
+local function GetTargetCount()
+    local Count = 0
+
+    for Object in pairs(SelectedObjects) do
+        if Object.Parent then
+            Count += 1
+        end
+    end
+
+    return Count
+end
+
+local function UpdateStatus()
+    local Count = GetTargetCount()
+
+    Status.Text = (ESPEnabled and "ESP: ON" or "ESP: OFF")
+        .. " | TARGETS: " .. Count
+
+    Status.TextColor3 = ESPEnabled
+        and Color3.fromRGB(100, 255, 140)
+        or Color3.fromRGB(255, 100, 100)
+end
+
+--==================================================
+-- WHITE ESP
+-- WHITE FILL + WHITE OUTLINE
+--==================================================
+
+local function AddESP(Object)
+    if not Object or not Object.Parent then return end
+    if Highlights[Object] then return end
+
+    local Highlight = Instance.new("Highlight")
+
+    Highlight.Name = "ObjectESP_Highlight"
+    Highlight.Adornee = Object
+
+    -- Màu trắng bên trong
+    Highlight.FillColor = Color3.fromRGB(255, 255, 255)
+    Highlight.FillTransparency = 0.55
+
+    -- Viền trắng bên ngoài
+    Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    Highlight.OutlineTransparency = 0
+
+    -- Hiển thị xuyên vật thể
+    Highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+
+    Highlight.Parent = GUI
+
+    Highlights[Object] = Highlight
+end
+
+local function UpdateESP()
+    -- Xóa Highlight không còn được chọn
+    for Object, Highlight in pairs(Highlights) do
+        if not ESPEnabled
+        or not SelectedObjects[Object]
+        or not Object.Parent then
+
+            Highlight:Destroy()
+            Highlights[Object] = nil
+        end
+    end
+
+    -- Tạo ESP cho tất cả mục tiêu đã chọn
+    if ESPEnabled then
+        for Object in pairs(SelectedObjects) do
+            if Object.Parent and not Highlights[Object] then
+                AddESP(Object)
+            end
+        end
+    end
+
+    UpdateStatus()
+end
+
+--==================================================
+-- OBJECT SELECTION
+--==================================================
+
+local function NormalizeObject(Target)
+    if not Target then return nil end
+
+    local Model = Target:FindFirstAncestorOfClass("Model")
+
+    return Model or Target
+end
+
+local function AddTarget(Object)
+    if not Object or not Object.Parent then return end
+
+    Object = NormalizeObject(Object)
+
+    if SelectedObjects[Object] then
+        Info.Text = "Mục tiêu đã được chọn!"
+        return
+    end
+
+    SelectedObjects[Object] = true
+    LastSelectedObject = Object
+
+    UpdateESP()
+
+    Info.Text = "Đã thêm: " .. Object.Name
+end
+
+local function RemoveTarget(Object)
+    if not Object then return end
+
+    SelectedObjects[Object] = nil
+
+    if Highlights[Object] then
+        Highlights[Object]:Destroy()
+        Highlights[Object] = nil
+    end
+
+    UpdateESP()
+end
+
+--==================================================
+-- TOGGLE TARGET IN LIST
+--==================================================
+
+local function ToggleTarget(Object)
+    if not Object or not Object.Parent then return end
+
+    if SelectedObjects[Object] then
+        RemoveTarget(Object)
+        Info.Text = "Đã bỏ chọn: " .. Object.Name
+    else
+        AddTarget(Object)
+    end
+end
+
+--==================================================
+-- MOVING OBJECT DETECTION
+--==================================================
+
+local function GetRootPart(Model)
+    return Model:FindFirstChild("HumanoidRootPart")
+        or Model:FindFirstChild("Torso")
+        or Model:FindFirstChild("UpperTorso")
+        or Model.PrimaryPart
+        or Model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function IsMovingCharacter(Model)
+    if not Model:IsA("Model") then
+        return false
+    end
+
+    if Model == Player.Character then
+        return false
+    end
+
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    local AnimatorController = Model:FindFirstChildWhichIsA(
+        "AnimationController", true
+    )
+
+    -- Chỉ nhận diện các Model có hệ thống nhân vật/animation
+    if not Humanoid and not AnimatorController then
+        return false
+    end
+
+    local Root = GetRootPart(Model)
+
+    if not Root then
+        return false
+    end
+
+    return true
+end
+
+--==================================================
+-- SCAN PLAYERS + NPC + MONSTERS
+--==================================================
+
+local function ScanMovingObjects()
+    local Results = {}
+    local Seen = {}
+
+    -- Quét NPC và quái vật trong Workspace
+    for _, Object in ipairs(Workspace:GetDescendants()) do
+        if Object:IsA("Model") and IsMovingCharacter(Object) then
+            if not Seen[Object] then
+                Seen[Object] = true
+                table.insert(Results, Object)
+            end
+        end
+    end
+
+    -- Bổ sung người chơi khác
+    for _, OtherPlayer in ipairs(Players:GetPlayers()) do
+        if OtherPlayer ~= Player then
+            local Character = OtherPlayer.Character
+
+            if Character and IsMovingCharacter(Character) then
+                if not Seen[Character] then
+                    Seen[Character] = true
+                    table.insert(Results, Character)
+                end
+            end
+        end
+    end
+
+    return Results
+end
+
+--==================================================
+-- DISPLAY OBJECT LIST
+--==================================================
+
+local function RefreshObjectList()
+    for _, Child in ipairs(ObjectList:GetChildren()) do
+        if Child:IsA("TextButton") then
+            Child:Destroy()
+        end
+    end
+
+    for Index, Object in ipairs(ScannedObjects) do
+        if Object.Parent then
+            local Button = Instance.new("TextButton")
+
+            Button.Name = "Target_" .. Index
+            Button.Size = UDim2.new(1, -8, 0, 30)
+
+            Button.BackgroundColor3 = SelectedObjects[Object]
+                and Color3.fromRGB(40, 90, 65)
+                or Color3.fromRGB(48, 48, 63)
+
+            Button.TextColor3 = Color3.new(1, 1, 1)
+            Button.Font = Enum.Font.Gotham
+            Button.TextSize = 11
+
+            local OtherPlayer = Players:GetPlayerFromCharacter(Object)
+
+            local ObjectType = OtherPlayer
+                and "PLAYER"
+                or "NPC / MONSTER"
+
+            local Prefix = SelectedObjects[Object]
+                and "[ESP ON] "
+                or "[+ ADD] "
+
+            Button.Text = Prefix .. ObjectType .. " | " .. Object.Name
+
+            Button.Parent = ObjectList
+
+            Instance.new("UICorner", Button).CornerRadius =
+                UDim.new(0, 5)
+
+            Button.MouseButton1Click:Connect(function()
+                ToggleTarget(Object)
+                RefreshObjectList()
+            end)
+        end
+    end
+
+    UpdateStatus()
+end
+
+--==================================================
+-- SCAN BUTTON
+--==================================================
+
+ScanButton.MouseButton1Click:Connect(function()
+    Info.Text = "Đang quét vật thể..."
+
+    ScannedObjects = ScanMovingObjects()
+
+    RefreshObjectList()
+
+    Info.Text = "Tìm thấy " .. #ScannedObjects .. " mục tiêu"
+end)
+
+--==================================================
+-- SELECT ADDITIONAL OBJECT BY MOUSE
+--==================================================
+
+SelectButton.MouseButton1Click:Connect(function()
+    if SelectingObject then return end
+
+    SelectingObject = true
+
+    Main.Visible = false
+    Circle.Visible = false
+
+    Info.Text = "Click vào mục tiêu muốn thêm..."
+
+    if SelectionConnection then
+        SelectionConnection:Disconnect()
+        SelectionConnection = nil
+    end
+
+    SelectionConnection = UIS.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+            local Target = Player:GetMouse().Target
+
+            if not Target then
+                return
+            end
+
+            local Object = NormalizeObject(Target)
+
+            if Object then
+                AddTarget(Object)
+                RefreshObjectList()
+
+                SelectingObject = false
+
+                if SelectionConnection then
+                    SelectionConnection:Disconnect()
+                    SelectionConnection = nil
+                end
+
+                Main.Visible = true
+                Circle.Visible = true
+            end
+        end
+    end)
+end)
+
+--==================================================
+-- ID SEARCH
+--==================================================
+
+IDInput.FocusLost:Connect(function()
+    local Object = FindByID(IDInput.Text)
+
+    if Object then
+        AddTarget(Object)
+        RefreshObjectList()
+    else
+        Info.Text = "Không tìm thấy Object ID"
+    end
+end)
+
+--==================================================
+-- COPY LAST SELECTED ID
+--==================================================
+
+CopyButton.MouseButton1Click:Connect(function()
+    if not LastSelectedObject or not LastSelectedObject.Parent then
+        Info.Text = "Chưa có mục tiêu để copy"
+        return
+    end
+
+    local ID = GetObjectID(LastSelectedObject)
+
+    if type(setclipboard) == "function" then
+        local Success = pcall(setclipboard, ID)
+
+        if Success then
+            Info.Text = "Đã copy ID!"
+        else
+            IDInput.Text = ID
+            Info.Text = "ID đã hiển thị trong ô nhập"
+        end
+    else
+        IDInput.Text = ID
+        Info.Text = "ID đã hiển thị trong ô nhập"
+    end
+end)
+
+--==================================================
+-- CLEAR ALL TARGETS
+--==================================================
+
+ClearButton.MouseButton1Click:Connect(function()
+    table.clear(SelectedObjects)
+
+    for Object, Highlight in pairs(Highlights) do
+        Highlight:Destroy()
+    end
+
+    table.clear(Highlights)
+
+    UpdateStatus()
+    RefreshObjectList()
+
+    Info.Text = "Đã xóa tất cả mục tiêu"
+end)
+
+--==================================================
+-- ESP ON / OFF
+--==================================================
+
+ESPButton.MouseButton1Click:Connect(function()
+    ESPEnabled = not ESPEnabled
+
+    ESPButton.Text = ESPEnabled
+        and "TẮT ESP"
+        or "BẬT ESP"
+
+    UpdateESP()
+end)
+
+--==================================================
+-- REMOVE DESTROYED OBJECTS
+--==================================================
+
+Workspace.DescendantRemoving:Connect(function(Object)
+    if SelectedObjects[Object] then
+        SelectedObjects[Object] = nil
+    end
+
+    if Highlights[Object] then
+        Highlights[Object]:Destroy()
+        Highlights[Object] = nil
+    end
+
+    if LastSelectedObject == Object then
+        LastSelectedObject = nil
+    end
+
+    UpdateStatus()
+end)
+
+--==================================================
+-- DRAG MENU
+--==================================================
+
+local function MakeDraggable(Object, Handle)
+    local Dragging = false
+    local DragStart
+    local StartPosition
+
+    Handle.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+            Dragging = true
+            DragStart = Input.Position
+            StartPosition = Object.Position
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(Input)
+        if Dragging and (
+            Input.UserInputType == Enum.UserInputType.MouseMovement
+            or Input.UserInputType == Enum.UserInputType.Touch
+        ) then
+
+            local Delta = Input.Position - DragStart
+
+            Object.Position = UDim2.new(
+                StartPosition.X.Scale,
+                StartPosition.X.Offset + Delta.X,
+                StartPosition.Y.Scale,
+                StartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end)
+
+    UIS.InputEnded:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+            Dragging = false
+        end
+    end)
+end
+
+MakeDraggable(Main, Title)
+
+--==================================================
+-- FLOATING CIRCLE
+--==================================================
+
+local Circle = Instance.new("TextButton")
+
+Circle.Name = "FloatingToggle"
+Circle.Size = UDim2.fromOffset(55, 55)
+Circle.Position = UDim2.new(0, 25, 0.5, 0)
+Circle.BackgroundColor3 = Color3.fromRGB(35, 35, 48)
+Circle.Text = "ESP"
+Circle.TextColor3 = Color3.new(1, 1, 1)
+Circle.Font = Enum.Font.GothamBold
+Circle.TextSize = 13
+Circle.Active = true
+Circle.Parent = GUI
+Circle.ZIndex = 10
+
+Instance.new("UICorner", Circle).CornerRadius = UDim.new(1, 0)
+
+local CircleStroke = Instance.new("UIStroke")
+CircleStroke.Color = Color3.new(1, 1, 1)
+CircleStroke.Thickness = 1.5
+CircleStroke.Parent = Circle
+
+--==================================================
+-- CIRCLE DRAG + CLICK
+--==================================================
+
+local DraggingCircle = false
+local CircleMoved = false
+local CircleStart
+local CirclePosition
+
+Circle.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+    or Input.UserInputType == Enum.UserInputType.Touch then
+
+        DraggingCircle = true
+        CircleMoved = false
+
+        CircleStart = Input.Position
+        CirclePosition = Circle.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(Input)
+    if DraggingCircle and (
+        Input.UserInputType == Enum.UserInputType.MouseMovement
+        or Input.UserInputType == Enum.UserInputType.Touch
+    ) then
+
+        local Delta = Input.Position - CircleStart
+
+        if Delta.Magnitude > 5 then
+            CircleMoved = true
+        end
+
+        Circle.Position = UDim2.new(
+            CirclePosition.X.Scale,
+            CirclePosition.X.Offset + Delta.X,
+            CirclePosition.Y.Scale,
+            CirclePosition.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(Input)
+    if DraggingCircle and (
+        Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch
+    ) then
+
+        DraggingCircle = false
+
+        if not CircleMoved then
+            Main.Visible = not Main.Visible
+        end
+    end
+end)
+
+--==================================================
+-- RIGHT SHIFT HOTKEY
+--==================================================
+
+UIS.InputBegan:Connect(function(Input, Processed)
+    if Processed or SelectingObject then return end
+
+    if Input.KeyCode == Enum.KeyCode.RightShift then
+        Main.Visible = not Main.Visible
+    end
+end)
+
+--==================================================
+-- INITIALIZE
+--==================================================
+
+UpdateESP()
+
+print("OBJECT ESP V5 MULTI TARGET LOADED!")
